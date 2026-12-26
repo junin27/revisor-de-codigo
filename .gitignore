@@ -1,0 +1,11 @@
+node_modules/
+*.log
+.claude/
+.claude-plugin/types/
+# A extensão pronta fica em revisor-de-codigo/extensao/
+vscode-ao-vivo/*.vsix
+# Rascunhos locais
+/PLANO-AO-VIVO.md
+/analisador-de-texto.js
+/formatador-de-texto.js
+/teste-ao-vivo.js

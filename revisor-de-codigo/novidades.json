@@ -1,0 +1,10 @@
+[
+  {
+    "versao": "0.10.0",
+    "itens": [
+      "Botão VERIFICAR ATUALIZAÇÃO no painel, que avisa quando sai uma versão nova e atualiza o plugin.",
+      "A tela ampliada e o VS Code têm as mesmas funções do painel.",
+      "A extensão do VS Code é instalada sozinha ao ligar o ao vivo."
+    ]
+  }
+]

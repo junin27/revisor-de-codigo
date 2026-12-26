@@ -1,0 +1,14 @@
+{
+  "name": "junin27",
+  "owner": {
+    "name": "junin27"
+  },
+  "description": "Mods do Claude Code feitos por junin27",
+  "plugins": [
+    {
+      "name": "revisor-de-codigo",
+      "source": "./revisor-de-codigo",
+      "description": "Painel para revisar, aceitar ou recusar o que o Claude altera"
+    }
+  ]
+}

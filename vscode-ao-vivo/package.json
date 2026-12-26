@@ -1,0 +1,17 @@
+{
+  "name": "claude-ao-vivo",
+  "displayName": "Claude ao vivo",
+  "description": "Mostra o código que o Claude escreve sendo digitado no editor, com a revisão ao lado para aceitar ou recusar. Funciona junto do mod revisor-de-codigo, só neste computador.",
+  "version": "0.2.1",
+  "publisher": "meus-mods",
+  "private": true,
+  "repository": { "type": "git", "url": "https://github.com/junin27/revisor-de-codigo.git" },
+  "license": "MIT",
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Other"],
+  "extensionKind": ["ui"],
+  "main": "./extension.js",
+  "activationEvents": ["*"],
+  "capabilities": { "untrustedWorkspaces": { "supported": true }, "virtualWorkspaces": false },
+  "contributes": { "commands": [{ "command": "claudeAoVivo.pular", "title": "Claude ao vivo: pular animação" }, { "command": "claudeAoVivo.revisao", "title": "Claude ao vivo: abrir a revisão" }] }
+}
