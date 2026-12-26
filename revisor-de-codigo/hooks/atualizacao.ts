@@ -94,7 +94,24 @@ async function claude($: Motor, argumentos: string): Promise<string> {
 
 type Instalado = { id: string; version: string; scope: string; installPath?: string; readFromFolder?: string }
 
+/** Abrir o Claude Code só para perguntar isto leva segundos; o registro dele em disco responde na hora. */
+async function doRegistro($: Motor): Promise<Instalado | undefined> {
+  const partes = /^(.*)\/cache\/([\w.-]+)\/revisor-de-codigo\/[^/]+$/.exec(normalizar($.plugin.root))
+  if (!partes) return undefined
+  try {
+    const id = `revisor-de-codigo@${partes[2]}`
+    const lista = JSON.parse(await $.fs.read(`${partes[1]}/installed_plugins.json`)).plugins[id]
+    const [um] = lista
+    if (lista.length !== 1 || !/^(user|project|local)$/.test(um.scope) || !/^\d+\.\d+\.\d+$/.test(um.version)) return undefined
+    return { id, version: um.version, scope: um.scope }
+  } catch {
+    return undefined
+  }
+}
+
 async function instalado($: Motor): Promise<Instalado> {
+  const rapido = await doRegistro($)
+  if (rapido) return rapido
   const saida = await claude($, 'plugin list --json')
   const lista: Instalado[] = JSON.parse(saida.slice(saida.indexOf('[')))
   const meus = lista.filter(p => /^revisor-de-codigo@[\w.-]+$/.test(p.id) && /^(user|project|local)$/.test(p.scope))

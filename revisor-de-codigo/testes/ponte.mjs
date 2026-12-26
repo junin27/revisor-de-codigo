@@ -30,7 +30,7 @@ describe('ponte com as janelas', { concurrency: 3 }, () => {
     const mal = '</script><img src=x onerror=alert(1)>\u2028"fim ação'
     await s.editar('a.txt', `${mal}\n`)
     assert.equal(fs.existsSync(path.join(daPasta(p), 'telas')), false, 'nada é gravado antes de pedir a janela')
-    await s.apertar('ampliar')
+    await s.ampliar()
     const url = s.registro.env.REVISOR_PAGINA
     assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}\/$/)
     const ver = async n => JSON.parse((await pedir(url + n)).texto)
@@ -57,7 +57,7 @@ describe('ponte com as janelas', { concurrency: 3 }, () => {
 
   caso('servidor recusa quem não tem o código, vem de outro site ou pede outro arquivo', { 'a.txt': 'v1\n' }, async (p, s) => {
     await s.editar('a.txt', 'v2\n')
-    await s.apertar('ampliar')
+    await s.ampliar()
     const url = s.registro.env.REVISOR_PAGINA, { origin, host } = new URL(url)
     const id = json(path.join(tela(p), 'dados.json')).itens[0].id
     const corpo = JSON.stringify({ n: 'm', tipo: 'recusar', ids: [id] })
@@ -114,7 +114,7 @@ describe('ponte com as janelas', { concurrency: 3 }, () => {
   caso('conflito: recusar pela janela não apaga a edição da pessoa sem forçar', { 'a.txt': 'v1\n' }, async (p, s) => {
     await s.editar('a.txt', 'claude\n')
     p.gravar('a.txt', 'claude\nminha\n')
-    await s.apertar('ampliar')
+    await s.ampliar()
     const url = s.registro.env.REVISOR_PAGINA
     const id = json(path.join(tela(p), 'dados.json')).itens[0].id
     const mandar = async o => { await pedir(url + 'acao', { metodo: 'POST', corpo: JSON.stringify(o), cab: { Origin: new URL(url).origin } }); await ate(() => json(path.join(tela(p), 'estado.json')).feitas.includes(o.n), o.n) }

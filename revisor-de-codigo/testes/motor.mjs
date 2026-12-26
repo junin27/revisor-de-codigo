@@ -63,7 +63,7 @@ export async function sessao(proj, { chat = 'chat', config = { ativo: true } } =
     model: { complete: async (p, o) => { registro.pedido = p; if (registro.ia) return registro.ia(p, o); return registro.falhaIa ? { isAnswered: false, reason: 'api-error', status: 529, error: 'sobrecarregada' } : { isAnswered: true, text: 'Resposta da IA' } } },
     session: { id: async () => chat, model: async () => 'modelo-da-sessao', root: async () => proj.raiz, cwd: async () => proj.raiz },
     env: { get: async n => (n === 'REVISOR_DADOS' ? proj.dados : process.env[n]) },
-    clock: { now: async () => Date.now(), sleep: ms => new Promise(r => setTimeout(r, ms)), every: (ms, fn) => { const t = setInterval(fn, ms); t.unref(); registro.relogios.push(t); return () => clearInterval(t) } },
+    clock: { now: async () => Date.now(), sleep: ms => new Promise(r => { const t = setTimeout(r, ms); if (ms >= 8000) t.unref() }), every: (ms, fn) => { const t = setInterval(fn, ms); t.unref(); registro.relogios.push(t); return () => clearInterval(t) } },
     command: { register: async () => ({}), run: async o => { registro.comandos.push(o.command); return { text: '' } } },
     ui: {
       invalidate() {}, scroll: async o => { registro.rolou = o; return {} }, toast: t => registro.registros.push(t), log: t => registro.registros.push(t),
@@ -108,12 +108,13 @@ export async function sessao(proj, { chat = 'chat', config = { ativo: true } } =
       },
       run: async (argv, init = {}) => {
         registro.processos.push(argv)
-        registro.env = init.env
+        if (init.env?.REVISOR_PAGINA) registro.env = init.env
         if (proj.claude && init.env?.REVISOR_ARGUMENTOS) return proj.claude(init.env.REVISOR_ARGUMENTOS)
         if (proj.semGit) throw new Error('spawn git ENOENT')
         const inicio = Date.now()
         const r = await new Promise((ok, erro) => {
           const f = spawn(argv[0], argv.slice(1), { cwd: init.cwd ?? proj.raiz, env: { ...process.env, ...init.env } })
+          registro.filhos.push(f)
           let stdout = '', stderr = ''
           f.stdout.setEncoding('utf8').on('data', d => { stdout += d })
           f.stderr.setEncoding('utf8').on('data', d => { stderr += d })
@@ -155,6 +156,12 @@ export async function sessao(proj, { chat = 'chat', config = { ativo: true } } =
     async lista() {
       const linhas = nos(await tela()).filter(n => n.filhos.some(f => f?.filhos?.some(g => g?.props?.key?.startsWith('arquivo-'))))
       return linhas.map(l => [nos(l).find(n => n.tipo === 'Button').props.label.replace('▸ ', ''), ...nos(l).filter(n => n.tipo === 'Text').map(n => n.filhos[0])].join(' '))
+    },
+    /** AMPLIAR pode terminar depois do clique; devolve o endereço da janela. */
+    async ampliar() {
+      await s.apertar('ampliar')
+      for (let i = 0; i < 300 && (await s.texto()).includes('Abrindo a janela'); i++) await new Promise(r => setTimeout(r, 100))
+      return registro.env.REVISOR_PAGINA
     },
     async apertar(key) { const b = nos(await tela()).find(n => n.props.key === key); if (!b) throw new Error(`sem botão ${key}`); await b.props.onPress() },
     /** Liga ou desliga pela configuração e volta; devolve o que a tela disse. */

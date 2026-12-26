@@ -21,7 +21,7 @@ const s = await sessao(p); s.noDesktop()
 await s.editar('a.js', base.replace('a + b + 3\n', 'Number(a) + b + 3\n').replace('a + b + 50\n', 'a - b + 50 // <b>oi</b>\n'))
 await s.editar('b.css', '.a {\n  color: red;\n}\n')
 await s.editar('c.txt', 'C\n')
-await s.apertar('ampliar')
+await s.ampliar()
 const url = s.registro.env.REVISOR_PAGINA
 const c = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${path.join(p.base, 'chrome')}`, '--no-first-run', '--window-size=1300,800', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] })
 let js, foto

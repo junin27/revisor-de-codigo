@@ -269,6 +269,11 @@ type Acao =
   | { tipo: 'aceitar' | 'recusar'; bloco: Bloco; mesmoComConflito?: boolean }
   | { tipo: 'desfazer' }
 
+/** O Claude Code dá erro num clique que passa de 10 s: o que demora continua, mas o clique termina antes. */
+async function semPrender($: Motor, tarefa: Promise<void>): Promise<void> {
+  await Promise.race([tarefa, $.clock.sleep(8000)])
+}
+
 async function agir($: Motor, acao: Acao): Promise<void> {
   if (ocupado) return
   ocupado = true
@@ -715,8 +720,8 @@ export const register: Register = on => {
         limparEscolha()
         redesenhar($)
       },
-      aceitar: ids => agir($, { tipo: 'aceitar', ids }),
-      recusar: (ids, mesmoComConflito = false) => agir($, { tipo: 'recusar', ids, mesmoComConflito }),
+      aceitar: ids => semPrender($, agir($, { tipo: 'aceitar', ids })),
+      recusar: (ids, mesmoComConflito = false) => semPrender($, agir($, { tipo: 'recusar', ids, mesmoComConflito })),
       bloco: (tipo, bloco, mesmoComConflito = false) => agir($, { tipo, bloco, mesmoComConflito }),
       desfazer: () => agir($, { tipo: 'desfazer' }),
       confirmar: o => {
@@ -727,21 +732,21 @@ export const register: Register = on => {
         mensagem = undefined
         redesenhar($)
       },
-      ampliar: () => ampliar($),
+      ampliar: () => semPrender($, ampliar($)),
       ativar: () => alternarAtivo($),
-      aoVivo: () => alternarAoVivo($),
+      aoVivo: () => semPrender($, alternarAoVivo($)),
       configurar: abrir => {
         configurando = abrir
         mensagem = undefined
         redesenhar($)
         if (!abrir) void conferir($)
       },
-      verificarAtualizacao: () => verificarAtualizacao($),
+      verificarAtualizacao: () => semPrender($, verificarAtualizacao($)),
       fecharAtualizacao: () => {
         atualizacao = { ...atualizacao, aberta: false }
         $.ui.invalidate('ui.render')
       },
-      atualizarPlugin: () => instalarAtualizacao($),
+      atualizarPlugin: () => semPrender($, instalarAtualizacao($)),
       recarregarPlugin: () => recarregarPlugin($),
       quebrar: () => {
         quebrar = !quebrar
@@ -760,15 +765,15 @@ export const register: Register = on => {
       digitar: t => {
         rascunho = t
       },
-      enviar: t => enviar($, t ?? rascunho),
+      enviar: t => semPrender($, enviar($, t ?? rascunho)),
       digitarContinuacao: (id, t) => {
         continuacoes.set(id, t)
       },
-      continuar: (id, t) => continuar($, id, t ?? continuacoes.get(id) ?? ''),
+      continuar: (id, t) => semPrender($, continuar($, id, t ?? continuacoes.get(id) ?? '')),
       fecharResposta: id => fecharResposta($, id),
       levarResposta: id => levarResposta($, id),
-      ide: id => verNaIde($, id),
-      analisar: () => fazerAnalise($),
+      ide: id => semPrender($, verNaIde($, id)),
+      analisar: () => semPrender($, fazerAnalise($)),
       fecharAnalise: () => fecharAnalise($),
       paginaDaAnalise: n => {
         if (analise?.estado === 'pronta') analise = { ...analise, pagina: n }
