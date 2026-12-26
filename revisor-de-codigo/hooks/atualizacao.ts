@@ -9,6 +9,8 @@ import { semControle } from './texto.ts'
 type Motor = EngineInterface
 
 const NOVIDADES = 'https://raw.githubusercontent.com/junin27/revisor-de-codigo/main/revisor-de-codigo/novidades.json'
+// O endereço acima pode entregar uma cópia de até 5 minutos atrás; este, de 1, mas só atende 60 consultas por hora.
+const RECENTE = 'https://api.github.com/repos/junin27/revisor-de-codigo/contents/revisor-de-codigo/novidades.json'
 const INTERVALO = 60 * 60 * 1000
 
 export type Novidade = { versao: string; itens: string[] }
@@ -48,6 +50,22 @@ export function lerNovidades(texto: string, atual: string): Novidade[] {
     }))
 }
 
+async function baixar($: Motor): Promise<string> {
+  const r = await $.http.fetch(NOVIDADES, { timeoutMs: 15000 })
+  if (!r.ok) throw new Error(`o GitHub respondeu ${r.status}`)
+  return r.text
+}
+
+/** undefined quando não deu: o endereço comum ainda pode responder. */
+async function baixarRecente($: Motor): Promise<string | undefined> {
+  try {
+    const r = await $.http.fetch(RECENTE, { timeoutMs: 8000, headers: { Accept: 'application/vnd.github.raw+json', 'User-Agent': 'revisor-de-codigo' } })
+    return r.ok && Array.isArray(JSON.parse(r.text)) ? r.text : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** `agora` ignora a última consulta; sem ele, todos os chats juntos consultam uma vez por hora. */
 export async function procurarNovidades($: Motor, c: Contexto, atual: string, agora: boolean): Promise<Novidade[]> {
   const guardado = normalizar(`${c.pasta}/../novidades.json`)
@@ -60,10 +78,9 @@ export async function procurarNovidades($: Motor, c: Contexto, atual: string, ag
       // Estragado: consulta de novo.
     }
   }
-  const r = await $.http.fetch(NOVIDADES, { timeoutMs: 15000 })
-  if (!r.ok) throw new Error(`o GitHub respondeu ${r.status}`)
-  const novas = lerNovidades(r.text, atual)
-  await $.fs.write(guardado, JSON.stringify({ quando: hora, texto: r.text }))
+  const texto = (agora ? await baixarRecente($) : undefined) ?? (await baixar($))
+  const novas = lerNovidades(texto, atual)
+  await $.fs.write(guardado, JSON.stringify({ quando: hora, texto }))
   return novas
 }
 

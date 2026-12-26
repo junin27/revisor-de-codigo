@@ -57,7 +57,7 @@ export async function sessao(proj, { chat = 'chat', config = { ativo: true } } =
   let placement = 'dock'
   const $ = {
     plugin: { name: 'revisor-de-codigo', root: path.resolve(pastaHooks, '..').replaceAll('\\', '/') },
-    http: { fetch: async url => { registro.buscas.push(url); if (proj.github === undefined) throw new Error('sem internet no teste'); return { ok: true, status: 200, headers: {}, text: proj.github } } },
+    http: { fetch: async url => { registro.buscas.push(url); if (proj.api && url.includes('api.github.com')) return proj.api; if (proj.github === undefined) throw new Error('sem internet no teste'); return { ok: true, status: 200, headers: {}, text: proj.github } } },
     prompt: {
       read: async () => ({ text: registro.chat, cursor: 0 }),
       fill: async o => { if (registro.chatFechado) return { isFilled: false }; registro.chat += o.text; return { isFilled: true } },

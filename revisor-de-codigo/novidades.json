@@ -1,5 +1,11 @@
 [
   {
+    "versao": "0.11.1",
+    "itens": [
+      "Clicar em VERIFICAR ATUALIZAÇÃO acha uma versão que acabou de sair, em cerca de 1 minuto."
+    ]
+  },
+  {
     "versao": "0.11.0",
     "itens": [
       "Ao ligar o ao vivo, o painel procura as IDEs do computador e você escolhe em qual quer ver.",

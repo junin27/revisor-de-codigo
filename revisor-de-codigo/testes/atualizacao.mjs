@@ -31,6 +31,21 @@ test('compara versões por número e ignora o que vier malformado', () => {
 })
 
 describe('atualização', { concurrency: 3 }, () => {
+  caso('o clique acha uma versão que acabou de sair, mesmo com a cópia velha no endereço comum', async p => {
+    p.github = JSON.stringify([{ versao: atual, itens: ['x'] }])
+    p.api = { ok: true, status: 200, headers: {}, text: NOVA }
+    const s = await sessao(p); s.noDesktop()
+    await s.texto(); await dorme(200)
+    assert.match(await s.texto(), /VERIFICAR ATUALIZAÇÃO/)
+    await s.apertar('atualizacao')
+    assert.match(await s.texto(), /versão 99\.0\.0/)
+    // Limite de consultas estourado: vale o endereço comum.
+    p.api = { ok: false, status: 403, headers: {}, text: '{"message":"rate limit"}' }
+    p.github = JSON.stringify([{ versao: '98.0.0', itens: ['y'] }])
+    await s.apertar('atualizacao')
+    assert.match(await s.texto(), /versão 98\.0\.0/)
+  })
+
   caso('avisa no botão, mostra o que mudou, atualiza e recarrega', async p => {
     p.github = NOVA
     const pedidos = []
