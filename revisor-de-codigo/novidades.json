@@ -1,5 +1,14 @@
 [
   {
+    "versao": "0.11.0",
+    "itens": [
+      "Ao ligar o ao vivo, o painel procura as IDEs do computador e você escolhe em qual quer ver.",
+      "Cursor, Windsurf, Kiro, Trae, Antigravity e outras baseadas no VS Code mostram o código sendo digitado, com a revisão ao lado.",
+      "WebStorm, PyCharm, Visual Studio e outras abrem o arquivo que mudou, sem animação.",
+      "Se a sua IDE não aparecer, dá para adicionar apontando o programa dela."
+    ]
+  },
+  {
     "versao": "0.10.2",
     "itens": [
       "Depois de atualizar, o botão RECARREGAR deixa o comando pronto no chat: é só apertar Enter."

@@ -5,6 +5,7 @@ import type { Alvo, Turno } from './conversa.ts'
 import type { Linha } from './diff.ts'
 import { svg } from './icones.ts'
 import type { Icone } from './icones.ts'
+import type { Ide } from './ides.ts'
 import type { Bloco } from './revisao.ts'
 import type { Item, Vista } from './vista.ts'
 
@@ -35,6 +36,10 @@ export type Tela = {
   /** Mostrando a tela de configuração no lugar da revisão. */
   configurando: boolean
   atualizacao: Atualizacao
+  /** A escolha da IDE, enquanto está aberta. */
+  ides: { estado: 'buscando' | 'pronta' | 'adicionando'; lista: Ide[] } | undefined
+  /** A última IDE escolhida. */
+  ide: Ide | undefined
   quebrar: boolean
   /** O desenho próprio do diff falhou ou não existe nesta tela. */
   simples: boolean
@@ -53,6 +58,12 @@ export type Acoes = {
   ampliar: () => Promise<void>
   ativar: () => Promise<void>
   aoVivo: () => Promise<void>
+  buscarIdes: () => Promise<void>
+  fecharIdes: () => void
+  usarIde: (ide: Ide) => Promise<void>
+  /** Abre a janela do Windows para apontar o programa. */
+  adicionarIde: () => Promise<void>
+  removerIde: (ide: Ide) => Promise<void>
   configurar: (abrir: boolean) => void
   verificarAtualizacao: () => Promise<void>
   fecharAtualizacao: () => void
@@ -146,12 +157,44 @@ function caixaDaAtualizacao(ui: Ui, a: Atualizacao, acoes: Acoes): unknown {
 }
 
 /** Uma função com o interruptor ao lado. */
-function interruptor(ui: Ui, titulo: string, explicacao: string, bt: unknown): unknown {
+function interruptor(ui: Ui, titulo: string, explicacao: string, bt: unknown, ...resto: unknown[]): unknown {
   const { Box, Text } = ui
   return h(Box, { flexDirection: 'column', gap: 1, borderStyle: 'round', borderColor: 'promptBorder', padding: 1 },
     h(Box, { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 1 },
       h(Text, { bold: true, wrap: 'wrap' }, titulo), bt),
-    h(Text, { dimColor: true, wrap: 'wrap' }, explicacao))
+    h(Text, { dimColor: true, wrap: 'wrap' }, explicacao), ...resto)
+}
+
+function grupoDeIdes(ui: Ui, titulo: string, lista: Ide[], ultima: Ide | undefined, acoes: Acoes): unknown {
+  const { Box, Text } = ui
+  if (lista.length === 0) return false
+  return h(Box, { flexDirection: 'column', gap: 1 },
+    h(Text, { bold: true, wrap: 'wrap' }, titulo),
+    ...lista.map(i => {
+      const notas = [i.id === ultima?.id && 'última usada', i.aberta && 'aberta agora', i.adicionada && 'adicionada por você'].filter(Boolean)
+      return linha(ui, botao(ui, `ide-${i.id}`, 'ide', i.nome, () => acoes.usarIde(i)),
+        notas.length > 0 && h(Text, { dimColor: true }, notas.join(' · ')),
+        i.adicionada && botao(ui, `tirar-${i.id}`, 'fechar', 'Tirar da lista', () => acoes.removerIde(i)))
+    }))
+}
+
+function escolhaDaIde(ui: Ui, tela: Tela, acoes: Acoes): unknown {
+  const { Box, Text } = ui
+  const { estado, lista } = tela.ides!
+  const cancelar = botao(ui, 'fechar-ides', 'fechar', 'Cancelar', acoes.fecharIdes)
+  const caixa = (...filhos: unknown[]) =>
+    h(Box, { flexDirection: 'column', gap: 1, borderStyle: 'round', borderColor: 'suggestion', padding: 1 }, ...filhos)
+  if (estado === 'buscando') return caixa(h(Text, { dimColor: true }, 'Procurando as IDEs deste computador…'), linha(ui, cancelar))
+  if (estado === 'adicionando') {
+    return caixa(h(Text, { bold: true, wrap: 'wrap' }, 'Uma janela do Windows vai abrir em alguns segundos. Escolha nela o programa ou o atalho da sua IDE.'), linha(ui, cancelar))
+  }
+  return caixa(
+    h(Text, { bold: true, wrap: 'wrap' }, lista.length > 0 ? 'Em qual IDE você quer ver ao vivo?' : 'Nenhuma IDE encontrada neste computador.'),
+    grupoDeIdes(ui, 'Mostram o código sendo digitado e a revisão ao lado', lista.filter(i => i.modo === 'extensao'), tela.ide, acoes),
+    grupoDeIdes(ui, 'Só abrem o arquivo que mudou, sem animação', lista.filter(i => i.modo === 'arquivo'), tela.ide, acoes),
+    h(Text, { dimColor: true, wrap: 'wrap' }, 'A sua não apareceu? Adicione apontando o programa dela.'),
+    linha(ui, botao(ui, 'adicionar-ide', 'mais', 'Adicionar outra IDE', acoes.adicionarIde),
+      botao(ui, 'buscar-ides', 'atualizar', 'Procurar de novo', acoes.buscarIdes), cancelar))
 }
 
 function configuracao(ui: Ui, tela: Tela, topo: unknown[], acoes: Acoes): unknown {
@@ -167,10 +210,13 @@ function configuracao(ui: Ui, tela: Tela, topo: unknown[], acoes: Acoes): unknow
     interruptor(ui, 'Revisar as mudanças do Claude',
       'Registra o que o Claude alterar neste chat, para você ver o diff e aceitar ou recusar. Desativado, nada é registrado e não dá para recusar depois.',
       liga('ativar', 'ligar', ativo, acoes.ativar)),
-    interruptor(ui, 'Ver ao vivo no VS Code',
-      ativo ? 'Abre o VS Code e mostra cada mudança sendo digitada, assim que o Claude termina o arquivo, com a revisão ao lado para aceitar ou recusar. Ao ligar, instala a extensão "Claude ao vivo" no VS Code, se faltar.'
+    interruptor(ui, 'Ver ao vivo na IDE',
+      ativo ? 'Mostra na sua IDE cada mudança, assim que o Claude termina o arquivo. Ao ligar, você escolhe a IDE. Nas baseadas no VS Code, a extensão "Claude ao vivo" é instalada se faltar.'
         : 'Ative a revisão primeiro para poder usar.',
-      ativo && liga('ao-vivo', 'aovivo', aoVivo, acoes.aoVivo)),
+      ativo && liga('ao-vivo', 'aovivo', aoVivo, acoes.aoVivo),
+      ativo && aoVivo && !tela.ides && linha(ui, h(Text, { wrap: 'wrap' }, `IDE: ${tela.ide?.nome ?? 'nenhuma escolhida'}`),
+        botao(ui, 'buscar-ides', 'ide', 'Trocar IDE', acoes.buscarIdes)),
+      ativo && tela.ides && escolhaDaIde(ui, tela, acoes)),
     pendentes > 0 && !ativo && h(Text, { color: 'warning', wrap: 'wrap' },
       `${plural(pendentes, 'arquivo já registrado neste projeto espera', 'arquivos já registrados neste projeto esperam')} sua decisão.`),
     linha(ui,

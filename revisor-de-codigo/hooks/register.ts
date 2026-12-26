@@ -15,6 +15,8 @@ import { gravarConfiguracao, lerConfiguracao } from './configuracao.ts'
 import { alvoDe, anexarComentario, anexarResposta, perguntar } from './conversa.ts'
 import type { Alvo, Turno } from './conversa.ts'
 import { abrirNaIde } from './ide.ts'
+import { adicionarIde, escolherIde, ideEscolhida, ideOuPadrao, listarIdes, removerIde } from './ides.ts'
+import type { Ide } from './ides.ts'
 import { abrirJanela, gravarPagina } from './janela.ts'
 import { desenhar, escolhidoEm } from './painel.ts'
 import type { Resposta, Tela } from './painel.ts'
@@ -61,6 +63,9 @@ let mostrouRevisao = false
 let atualizacao: Atualizacao = { atual: '', novas: [], estado: 'parado', aberta: false }
 let procurou = 0
 let feitas: string[] = []
+let ides: Tela['ides']
+/** Muda a cada passo da escolha da IDE: o que ainda estava em curso deixa de valer. */
+let passo = 0
 let gravacao: Promise<void> = Promise.resolve()
 let naFila = false
 
@@ -69,7 +74,7 @@ function redesenhar($: Motor): void {
   void publicar($)
 }
 
-/** Leva o estado para a janela ampliada e para o VS Code, se algum dos dois estiver em uso. */
+/** Leva o estado para a janela ampliada e para a IDE, se algum dos dois estiver em uso. */
 function publicar($: Motor): Promise<void> {
   // Vários pedidos seguidos viram uma gravação só, sempre com o estado mais novo.
   if (naFila) return gravacao
@@ -90,8 +95,8 @@ function publicar($: Motor): Promise<void> {
   return gravacao
 }
 
-/** Prepara a revisão dentro do VS Code e passa a escutar o que a pessoa decide lá. */
-async function prepararVsCode($: Motor, c: Contexto): Promise<void> {
+/** Prepara a revisão dentro da IDE e passa a escutar o que a pessoa decide lá. */
+async function prepararNaIde($: Motor, c: Contexto): Promise<void> {
   await prepararAoVivo($, c)
   const pasta = await pastaDaTela($, c)
   await gravarPagina($, pasta)
@@ -127,7 +132,7 @@ async function prepararVsCode($: Motor, c: Contexto): Promise<void> {
 
 let vez: Promise<void> = Promise.resolve()
 
-/** Cumpre um pedido vindo da janela ampliada ou do VS Code, um de cada vez. */
+/** Cumpre um pedido vindo da janela ampliada ou da IDE, um de cada vez. */
 function atender($: Motor, bruto: unknown): Promise<void> {
   vez = vez.then(() => atenderUm($, bruto)).catch(() => undefined)
   return vez
@@ -432,7 +437,8 @@ async function abrirItemNaIde($: Motor, id: string, linha: number): Promise<void
   try {
     const c = await contexto($)
     const r = (await carregar($, c)).registros.find(x => x.id === id)
-    if (r) mensagem = await abrirNaIde($, c, r.caminho, linha)
+    const aoVivo = (await lerConfiguracao($, c)).aoVivo
+    if (r) mensagem = await abrirNaIde($, c, r.caminho, linha, aoVivo ? await ideEscolhida($, c) : undefined)
   } catch (erro) {
     mensagem = naoDeu(erro)
   }
@@ -463,6 +469,7 @@ async function alternarAtivo($: Motor): Promise<void> {
     const ativo = !(await lerConfiguracao($, c)).ativo
     await gravarConfiguracao($, c, { ativo, aoVivo: false })
     mensagem = undefined
+    fecharIdes()
     // A primeira foto do projeto pode demorar: vai em segundo plano.
     if (ativo) void iniciar($)
     else await conferir($)
@@ -472,28 +479,104 @@ async function alternarAtivo($: Motor): Promise<void> {
   redesenhar($)
 }
 
+function fecharIdes(): void {
+  passo++
+  ides = undefined
+}
+
+/** Ligar começa pela escolha da IDE, com as que existem neste momento. */
 async function alternarAoVivo($: Motor): Promise<void> {
   try {
     const c = await contexto($)
     const { ativo, aoVivo } = await lerConfiguracao($, c)
     if (!ativo) return
-    if (!aoVivo && !/^[A-Z]:/.test(c.raiz)) {
-      mensagem = { ok: false, texto: 'O AO VIVO só funciona no Windows.' }
-    } else {
-      await gravarConfiguracao($, c, { ativo, aoVivo: !aoVivo })
-      mensagem = aoVivo ? undefined : { ok: true, texto: 'Procurando o VS Code… Se ele estiver fechado, pode levar até 45 segundos.' }
-      redesenhar($)
-      if (!aoVivo) {
-        await prepararVsCode($, c)
-        await mostrarRevisao($, c)
-        mostrouRevisao = true
-        const instalou = await garantirExtensao($)
-        const pronto = await ligarAoVivo($, c)
-        if (instalou && pronto.ok) pronto.texto += ' A extensão foi atualizada: feche e abra o VS Code se ele já estava aberto.'
-        // Pode ter sido desligado durante a espera.
-        if ((await lerConfiguracao($, c)).aoVivo) mensagem = pronto
-      }
+    mensagem = undefined
+    if (!aoVivo && !/^[A-Z]:/.test(c.raiz)) mensagem = { ok: false, texto: 'O AO VIVO só funciona no Windows.' }
+    else if (!aoVivo && !ides) return await buscarIdes($)
+    else {
+      fecharIdes()
+      if (aoVivo) await gravarConfiguracao($, c, { ativo, aoVivo: false })
     }
+  } catch (erro) {
+    mensagem = naoDeu(erro)
+  }
+  redesenhar($)
+}
+
+async function buscarIdes($: Motor): Promise<void> {
+  const meu = ++passo
+  mensagem = undefined
+  ides = { estado: 'buscando', lista: [] }
+  redesenhar($)
+  try {
+    const lista = await listarIdes($, await contexto($))
+    if (passo !== meu) return
+    ides = { estado: 'pronta', lista }
+  } catch (erro) {
+    if (passo !== meu) return
+    // Mesmo sem a procura, dá para apontar o programa.
+    ides = { estado: 'pronta', lista: [] }
+    mensagem = naoDeu(erro)
+  }
+  redesenhar($)
+}
+
+async function usarIde($: Motor, ide: Ide): Promise<void> {
+  fecharIdes()
+  const meu = passo
+  try {
+    const c = await contexto($)
+    const { ativo } = await lerConfiguracao($, c)
+    if (!ativo) return
+    await escolherIde($, c, ide)
+    await gravarConfiguracao($, c, { ativo, aoVivo: true })
+    mensagem = { ok: true, texto: `Abrindo o ${ide.nome}…${ide.modo === 'extensao' ? ' Se ele estiver fechado, pode levar até 45 segundos.' : ''}` }
+    redesenhar($)
+    let instalou = false
+    if (ide.modo === 'extensao') {
+      await prepararNaIde($, c)
+      await mostrarRevisao($, c)
+      mostrouRevisao = true
+      instalou = await garantirExtensao($, ide)
+    }
+    const pronto = await ligarAoVivo($, c, ide)
+    if (instalou && pronto.ok) pronto.texto += ` A extensão foi atualizada: feche e abra o ${ide.nome} se ele já estava aberto.`
+    // Pode ter sido desligado ou trocado durante a espera.
+    if (passo === meu && (await lerConfiguracao($, c)).aoVivo) mensagem = pronto
+  } catch (erro) {
+    if (passo === meu) mensagem = naoDeu(erro)
+  }
+  redesenhar($)
+}
+
+async function novaIde($: Motor): Promise<void> {
+  if (ides?.estado !== 'pronta') return
+  const meu = ++passo
+  const antes = ides.lista
+  let lista = antes
+  mensagem = undefined
+  ides = { estado: 'adicionando', lista }
+  redesenhar($)
+  let fim: Tela['mensagem']
+  try {
+    const ide = await adicionarIde($, await contexto($))
+    if (ide) {
+      lista = [ide, ...antes.filter(i => i.id !== ide.id)]
+      fim = { ok: true, texto: `${ide.nome} entrou na lista. Clique no nome para usar.` }
+    }
+  } catch (erro) {
+    fim = naoDeu(erro)
+  }
+  if (passo !== meu) return
+  ides = { estado: 'pronta', lista }
+  mensagem = fim
+  redesenhar($)
+}
+
+async function tirarIde($: Motor, ide: Ide): Promise<void> {
+  try {
+    await removerIde($, await contexto($), ide)
+    if (ides) ides = { ...ides, lista: ides.lista.filter(i => i.id !== ide.id) }
   } catch (erro) {
     mensagem = naoDeu(erro)
   }
@@ -504,13 +587,17 @@ async function alternarAoVivo($: Motor): Promise<void> {
 async function animar($: Motor, c: Contexto, mudancas: () => Promise<Mudanca[]>): Promise<void> {
   try {
     if (!(await lerConfiguracao($, c)).aoVivo) return
+    const ide = await ideOuPadrao($, c)
+    if (!ide) return
     const lista = await mudancas()
     if (lista.length === 0) return
-    await prepararVsCode($, c)
-    // Uma vez por sessão: quem fechou a revisão no VS Code não a vê voltar a cada mudança.
-    if (!mostrouRevisao) await mostrarRevisao($, c)
-    mostrouRevisao = true
-    await transmitir($, c, lista)
+    if (ide.modo === 'extensao') {
+      await prepararNaIde($, c)
+      // Uma vez por sessão: quem fechou a revisão na IDE não a vê voltar a cada mudança.
+      if (!mostrouRevisao) await mostrarRevisao($, c)
+      mostrouRevisao = true
+    }
+    await transmitir($, c, ide, lista)
   } catch (erro) {
     $.ui.log(`revisor-de-codigo: ao vivo: ${String((erro as Error)?.message ?? erro).slice(0, 300)}`, { to: 'debug' })
   }
@@ -590,8 +677,11 @@ async function iniciar($: Motor): Promise<void> {
     await avisar($, c, 'falha', undefined)
     await avisar($, c, 'fundo', undefined)
     if (aoVivo) {
-      await prepararVsCode($, c)
-      void garantirExtensao($).catch(() => undefined)
+      const ide = await ideOuPadrao($, c)
+      if (ide?.modo === 'extensao') {
+        await prepararNaIde($, c)
+        void garantirExtensao($, ide).catch(() => undefined)
+      }
     }
     await retomar($, c)
     await atualizar($, c)
@@ -710,7 +800,8 @@ export const register: Register = on => {
     }
     const ui = $.ui.resolve(e)
     const tela: Tela = {
-      vista, escolhido, parte, mensagem, ocupado, confirmar, linhas, compor, campo, respostas, analise, config, configurando, quebrar, atualizacao,
+      vista, escolhido, parte, mensagem, ocupado, confirmar, linhas, compor, campo, respostas, analise, config, configurando, quebrar, atualizacao, ides,
+      ide: configurando ? await ideEscolhida($, c) : undefined,
       alvo: alvoAtual(), simples: semDesenho || e.surface !== 'desktop', colunas: e.props.bodyColumns,
     }
     return desenhar(ui, tela, {
@@ -741,6 +832,14 @@ export const register: Register = on => {
       ampliar: () => semPrender($, ampliar($)),
       ativar: () => alternarAtivo($),
       aoVivo: () => semPrender($, alternarAoVivo($)),
+      buscarIdes: () => semPrender($, buscarIdes($)),
+      fecharIdes: () => {
+        fecharIdes()
+        redesenhar($)
+      },
+      usarIde: ide => semPrender($, usarIde($, ide)),
+      adicionarIde: () => semPrender($, novaIde($)),
+      removerIde: ide => tirarIde($, ide),
       configurar: abrir => {
         configurando = abrir
         mensagem = undefined

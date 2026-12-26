@@ -36,7 +36,7 @@ As mudanças de terminal são detectadas por um índice git separado, dentro des
 O revisor vem desativado em cada chat. `/revisor` abre a tela inicial, com dois interruptores, os dois desativados:
 
 - **Revisar as mudanças do Claude:** desativado, o mod não registra nada, não roda git e não abre sozinho. O que o Claude mudar nesse tempo não dá para recusar. Se ele mexer num arquivo que já estava pendente, o painel avisa conflito.
-- **Ver ao vivo no VS Code:** só funciona com a revisão ativada.
+- **Ver ao vivo na IDE:** só funciona com a revisão ativada. Ao ligar, o painel lista as IDEs deste computador para você escolher. **ADICIONAR OUTRA IDE** aponta o programa de uma que não apareceu. **TROCAR IDE** muda depois; a IDE escolhida vale para todos os chats.
 
 A escolha vale só para aquele chat e continua ao reabri-lo. **VOLTAR À TELA INICIAL**, no topo da revisão, volta para lá. As pendências são do projeto: desativar não as apaga, e dá para vê-las e decidir com o chat desativado.
 
@@ -48,17 +48,17 @@ A escolha vale só para aquele chat e continua ao reabri-lo. **VOLTAR À TELA IN
 - **PERGUNTAR À IA** manda o arquivo, o diff e a pergunta para o modelo da sessão, pela conexão do próprio Claude Code. Consome o seu plano e não altera nada. Dá para continuar perguntando na própria resposta: a conversa anterior vai junto. Arquivos longos vão cortados em 60 mil caracteres.
 - **ANALISAR** pede ao modelo da sessão uma revisão só das mudanças pendentes: bugs, falhas de segurança, código duplicado e casos não tratados, cada um com gravidade, arquivo, linha e sugestão. Vai sem ferramentas, então não altera nada, e pela conexão do próprio Claude Code, usando o seu plano. São enviados os diffs e, se couberem, os arquivos modificados inteiros (240 mil caracteres no total); o painel diz o que ficou de fora. A IA não vê o resto do projeto e pode errar. O resultado some ao fechar a sessão.
 - **AMPLIAR** abre uma janela maximizada com as mesmas funções do painel: aceitar, recusar, blocos, desfazer, comentar, perguntar, analisar e ver na IDE. Só a tela inicial fica de fora. Usa o Edge, Chrome, Brave ou Vivaldi instalado, sem abas e com um perfil separado do seu. Para receber os cliques, o mod mantém um pequeno servidor que só atende este computador (127.0.0.1), com um código secreto no endereço; ele fecha com a sessão ou após dez minutos sem janela aberta. O que ela mostra fica gravado na pasta de dados descrita acima. Só no Windows.
-- **Ao vivo no VS Code:** quando o Claude termina de escrever um arquivo, uma aba mostra o código sendo digitado e depois dá lugar ao arquivo real. É uma reprodução, porque o Claude Code não deixa um mod ver o código antes de pronto. Vale para edições e comandos de terminal (até 8 arquivos por comando); binários e arquivos acima de 300 mil caracteres não são animados. Se você estiver usando o editor, a aba abre ao lado. Clique em "Claude ao vivo" na barra de baixo para pular. A revisão abre na coluna ao lado, com as mesmas funções da janela ampliada; se você a fechar, ela volta por "Revisão do Claude" na barra de baixo. Com o chat fechado, ela avisa e não executa nada. Precisa da extensão "Claude ao vivo", que vai junto com o plugin e é instalada no VS Code quando você liga esta função.
-- **VER NA IDE** abre o arquivo na linha da mudança, na IDE que já estiver aberta (de preferência a que tem o projeto). Só no Windows.
+- **Ao vivo na IDE:** nas baseadas no VS Code (Cursor, Windsurf, Kiro, Trae, Antigravity, VSCodium e outras), quando o Claude termina de escrever um arquivo, uma aba mostra o código sendo digitado e depois dá lugar ao arquivo real. É uma reprodução, porque o Claude Code não deixa um mod ver o código antes de pronto. Vale para edições e comandos de terminal (até 8 arquivos por comando); binários e arquivos acima de 300 mil caracteres não são animados. Se você estiver usando o editor, a aba abre ao lado. Clique em "Claude ao vivo" na barra de baixo para pular. A revisão abre na coluna ao lado, com as mesmas funções da janela ampliada; se você a fechar, ela volta por "Revisão do Claude" na barra de baixo. Com o chat fechado, ela avisa e não executa nada. Precisa da extensão "Claude ao vivo", que vai junto com o plugin e é instalada na IDE escolhida quando você liga esta função. As outras (JetBrains, Visual Studio, Android Studio, Sublime Text, Zed, Notepad++ ou a que você adicionar) não aceitam essa extensão: nelas, cada arquivo que o Claude muda só abre, na linha da mudança quando a IDE permite, e a janela dela pode vir para a frente. A revisão fica no painel.
+- **VER NA IDE** abre o arquivo na linha da mudança, na IDE escolhida para o ao vivo, se ele estiver ligado, ou na que já estiver aberta (de preferência a que tem o projeto). Só no Windows.
 - **DESFAZER** volta apenas a última ação, mesmo depois de reabrir o app.
 
-### Extensão do VS Code
+### Extensão da IDE
 
 O código fica em `vscode-ao-vivo` e a versão pronta em `revisor-de-codigo/extensao`. Para gerar de novo, na pasta `vscode-ao-vivo` (o número da versão também está em `hooks/aovivo.ts`):
 
-    npx @vscode/vsce package --skip-license --allow-star-activation -o ../revisor-de-codigo/extensao/claude-ao-vivo-0.2.1.vsix
+    npx @vscode/vsce package --skip-license --allow-star-activation -o ../revisor-de-codigo/extensao/claude-ao-vivo-0.3.0.vsix
 
-Para tirar do VS Code:
+Para tirar do VS Code (nas outras, troque `code` pelo comando dela):
 
     code --uninstall-extension meus-mods.claude-ao-vivo
 
@@ -80,7 +80,7 @@ Um push sem versão nova não avisa ninguém.
 
 ## Testes
 
-    node --test testes/diff.mjs testes/disco.mjs testes/blocos.mjs testes/analise.mjs testes/aovivo.mjs testes/configuracao.mjs testes/ide.mjs testes/janela.mjs testes/ponte.mjs testes/atualizacao.mjs ../vscode-ao-vivo/teste/animacao.mjs
+    node --test testes/diff.mjs testes/disco.mjs testes/blocos.mjs testes/analise.mjs testes/aovivo.mjs testes/configuracao.mjs testes/ide.mjs testes/ides.mjs testes/janela.mjs testes/ponte.mjs testes/atualizacao.mjs ../vscode-ao-vivo/teste/animacao.mjs ../vscode-ao-vivo/teste/escolha.mjs
     node testes/navegador.mjs
     node ../vscode-ao-vivo/teste/vscode.mjs
     claude plugin test .

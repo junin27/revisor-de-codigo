@@ -9,6 +9,8 @@ Uint8Array.fromBase64 ??= t => new Uint8Array(Buffer.from(t, 'base64'))
 Uint8Array.prototype.toBase64 ??= function () { return Buffer.from(this).toString('base64') }
 globalThis.h = (tipo, props, ...filhos) => ({ tipo, props: props ?? {}, filhos: filhos.flat(9).filter(f => f || f === 0) })
 
+export const VSCODE = { id: 'code', nome: 'Visual Studio Code', exe: 'C:\\Windows\\notepad.exe', modo: 'extensao', aberta: false, adicionada: false, dados: '.vscode', comando: 'C:\\nada\\code.cmd' }
+
 let copia = 0
 // A pasta temporária padrão do Windows costuma estar no disco mais rápido.
 const temporaria = process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Temp') : os.tmpdir()
@@ -46,7 +48,7 @@ export async function sessao(proj, { chat = 'chat', config = { ativo: true } } =
   fs.cpSync(pastaHooks, destino, { recursive: true })
   const { register } = await import(`file://${destino.replaceAll('\\', '/')}/register.ts`)
   const hooks = []
-  const registro = { aberturas: 0, registros: [], processos: [], relogios: [], buscas: [], comandos: [], filhos: [], chat: '' }
+  const registro = { aberturas: 0, registros: [], processos: [], relogios: [], buscas: [], comandos: [], filhos: [], ide: [], chat: '' }
   const versao = s => Math.trunc(s.mtimeMs * 1000) * 7 + s.size + 1
   const condicional = (p, ifVersion) => {
     const atual = fs.existsSync(p) ? versao(fs.statSync(p)) : 0
@@ -110,6 +112,9 @@ export async function sessao(proj, { chat = 'chat', config = { ativo: true } } =
         registro.processos.push(argv)
         if (init.env?.REVISOR_PAGINA) registro.env = init.env
         if (proj.claude && init.env?.REVISOR_ARGUMENTOS) return proj.claude(init.env.REVISOR_ARGUMENTOS)
+        // Sem isto, cada teste procuraria as IDEs de verdade desta máquina.
+        if (init.env?.REVISOR_IDES !== undefined && !proj.idesReais) return { exitCode: 0, stdout: JSON.stringify(proj.ides ?? [VSCODE]), stderr: '' }
+        if (argv.at(-1).includes('OpenFileDialog')) return { exitCode: 0, stdout: `${proj.escolheu ?? ''}\r\n`, stderr: '' }
         if (proj.semGit) throw new Error('spawn git ENOENT')
         const inicio = Date.now()
         const r = await new Promise((ok, erro) => {
@@ -118,7 +123,7 @@ export async function sessao(proj, { chat = 'chat', config = { ativo: true } } =
           let stdout = '', stderr = ''
           f.stdout.setEncoding('utf8').on('data', d => { stdout += d })
           f.stderr.setEncoding('utf8').on('data', d => { stderr += d })
-          f.on('error', erro).on('close', status => ok({ status, stdout, stderr }))
+          f.on('error', erro).on('close', status => { if (init.env?.REVISOR_ARQUIVO !== undefined) registro.ide.push(stdout.trim()); ok({ status, stdout, stderr }) })
           f.stdin.end(init.stdin ?? '')
         })
         if (process.env.VER_GIT) console.error(Date.now() - inicio, argv.slice(argv[1] === 'init' ? 1 : 15).join(' ').slice(0, 60), r.status, r.stderr.slice(0, 200))
@@ -165,8 +170,11 @@ export async function sessao(proj, { chat = 'chat', config = { ativo: true } } =
     },
     async apertar(key) { const b = nos(await tela()).find(n => n.props.key === key); if (!b) throw new Error(`sem botão ${key}`); await b.props.onPress() },
     /** Liga ou desliga pela configuração e volta; devolve o que a tela disse. */
-    async aoVivo() {
+    async aoVivo(ide = 'code') {
       await s.apertar('configurar'); await s.apertar('ao-vivo')
+      if (await s.temBotao(`ide-${ide}`)) await s.apertar(`ide-${ide}`)
+      // Abrir a IDE pode terminar depois do clique.
+      for (let i = 0; i < 700 && (await s.texto()).includes('Abrindo o '); i++) await new Promise(r => setTimeout(r, 100))
       const disse = await s.texto()
       await s.apertar('ir-revisao')
       return disse

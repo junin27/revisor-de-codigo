@@ -1,6 +1,6 @@
 {
   "name": "revisor-de-codigo",
-  "version": "0.10.2",
+  "version": "0.11.0",
   "description": "Painel para revisar, aceitar ou recusar cada arquivo que o Claude altera",
   "author": {
     "name": "junin27"

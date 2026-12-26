@@ -9,6 +9,8 @@ const ESQUEMA = 'claude-ao-vivo'
 const PASSO = 40
 const DADOS = process.env.REVISOR_DADOS || path.join(os.homedir(), '.revisor-de-codigo')
 const dorme = ms => new Promise(r => setTimeout(r, ms))
+/** Qual IDE é esta: "code", "cursor", "windsurf"… Do mesmo arquivo em que o mod a encontrou. */
+const EU = (() => { try { return JSON.parse(fs.readFileSync(path.join(vscode.env.appRoot, 'product.json'), 'utf8')).applicationName } catch { return undefined } })()
 const chave = p => path.normalize(p).replace(/[\\/]+$/, '').toLowerCase()
 
 function activate(contexto) {
@@ -34,17 +36,21 @@ function activate(contexto) {
 
   /** As pastas de dados dos projetos abertos nesta janela. */
   function procurarPastas() {
+    // Várias IDEs podem ter esta extensão e o mesmo projeto aberto: só a escolhida no painel mostra.
+    let escolhida
+    try { escolhida = JSON.parse(fs.readFileSync(path.join(DADOS, 'ides.json'), 'utf8')).escolhida?.id } catch { /* ninguém escolheu ainda */ }
+    if (escolhida !== EU) { pastas = []; return }
     const abertas = (vscode.workspace.workspaceFolders ?? []).filter(f => f.uri.scheme === 'file').map(f => chave(f.uri.fsPath))
     let nomes = []
     try { nomes = fs.readdirSync(DADOS) } catch { /* o mod ainda não rodou */ }
-    pastas = nomes.map(n => path.join(DADOS, n, 'ao-vivo')).filter(p => {
+    pastas = nomes.map(n => path.join(DADOS, n, 'ide')).filter(p => {
       try {
         const raiz = chave(JSON.parse(fs.readFileSync(path.join(p, 'projeto.json'), 'utf8')).raiz)
         return abertas.some(a => raiz === a || raiz.startsWith(a + path.sep))
       } catch { return false }
     })
     for (const p of pastas) {
-      try { fs.writeFileSync(path.join(p, 'vscode.json'), JSON.stringify({ quando: Date.now() })) } catch { /* tenta de novo já */ }
+      try { fs.writeFileSync(path.join(p, 'sinal.json'), JSON.stringify({ ide: EU, quando: Date.now() })) } catch { /* tenta de novo já */ }
     }
   }
 

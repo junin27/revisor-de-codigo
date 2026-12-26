@@ -10,7 +10,7 @@ const PAINEL = {
 
 const limpo = (p: string) => p.replace(/\\/g, '/').replace(/^[A-Za-z]:(?=\/(work|dados))/, '')
 
-function mundo(on: any, inicial: Record<string, string>) {
+function mundo(on: any, inicial: Record<string, string>, ides?: unknown[]) {
   const arquivos = new Map(Object.entries({ '/dados/chats/chat.json': '{"ativo":true}', ...inicial }).map(([p, t]) => [p, { bytes: new TextEncoder().encode(t), versao: 1 }]))
   let versao = 1
   const aberturas: string[] = []
@@ -24,7 +24,7 @@ function mundo(on: any, inicial: Record<string, string>) {
   on('ui.open', (_: any, e: any) => { aberturas.push(e.id); return { value: { isPlaced: true } } })
   on('ui.log', () => ({ value: undefined }))
   on('ui.toast', () => ({ value: undefined }))
-  on('process.run', () => ({ deny: 'sem processos no teste' }))
+  on('process.run', (_: any, e: any) => (ides && JSON.stringify(e).includes('REVISOR_IDES') ? { value: { exitCode: 0, stdout: JSON.stringify(ides), stderr: '' } } : { deny: 'sem processos no teste' }))
   on('fs.exists', (_: any, e: any) => ({ value: arquivos.has(limpo(e.path)) }))
   on('fs.list', () => ({ value: [] }))
   on('fs.stat', (_: any, e: any) => {
@@ -85,6 +85,26 @@ for (const surface of ['desktop', 'terminal'] as const) {
     await ui.press({ key: 'aceitar' })
     expect(m.ler('/work/b.txt')).toBe('novo\n')
     expect(await ui.find({ type: 'Text', text: 'Nenhuma mudança pendente' })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+for (const surface of ['desktop', 'terminal'] as const) {
+  test(`${surface}: escolher a IDE do ao vivo, com lista cheia e nota de cada uma`, async ($, on) => {
+    const ides = Array.from({ length: 15 }, (_, i) => ({ id: `ide-${i}`, nome: `Editor ${i}`, exe: `C:\\e${i}\\e.exe`, modo: i < 8 ? 'extensao' : 'arquivo', aberta: i % 2 === 0, adicionada: i === 3 }))
+    const m = mundo(on, { '/dados/ides.json': JSON.stringify({ adicionadas: [], escolhida: ides[1] }), '/dados/chats/chat.json': '{"ativo":true,"aoVivo":true}' }, ides)
+    const ui: any = await $.ui.mount({ ...PAINEL, surface } as any)
+    await ui.press({ key: 'configurar' })
+    expect(await ui.find({ type: 'Text', text: 'IDE: Editor 1' })).toBeDefined()
+    await ui.press({ key: 'buscar-ides' })
+    for (const i of ides) expect(await ui.find({ key: `ide-${i.id}` })).toMatchObject({ props: { label: i.nome.toUpperCase() } })
+    expect(await ui.find({ key: 'tirar-ide-3' })).toBeDefined()
+    expect(await ui.find({ key: 'adicionar-ide' })).toBeDefined()
+    await ui.press({ key: 'ide-ide-9' })
+    expect(JSON.parse(m.ler('/dados/ides.json')!).escolhida.id).toBe('ide-9')
+    expect(await ui.find({ type: 'Text', text: 'IDE: Editor 9' })).toBeDefined()
+    await ui.press({ key: 'ao-vivo' })
+    expect(m.ler('/dados/chats/chat.json')).toBe('{"ativo":true,"aoVivo":false}')
     await ui.unmount()
   })
 }

@@ -7,7 +7,7 @@ const path = require('node:path')
 
 const ler = arquivo => { try { return fs.readFileSync(arquivo, 'utf8') } catch { return undefined } }
 
-/** `pastas()` devolve as pastas "ao-vivo" dos projetos abertos nesta janela. */
+/** `pastas()` devolve as pastas "ide" dos projetos abertos nesta janela. */
 function criarRevisao(pastas) {
   let painel
   let tela // { pasta, raiz, abrir }
@@ -42,7 +42,7 @@ function criarRevisao(pastas) {
 
   let abrindo = false
   async function abrir(semFoco) {
-    if (!tela) return vscode.window.showInformationMessage('Nenhuma revisão do Claude neste projeto. Ative "Ver ao vivo no VS Code" no painel do revisor.')
+    if (!tela) return vscode.window.showInformationMessage('Nenhuma revisão do Claude neste projeto. Ative "Ver ao vivo na IDE" no painel do revisor.')
     if (painel) return painel.reveal(undefined, semFoco)
     if (abrindo) return
     abrindo = true

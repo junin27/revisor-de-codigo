@@ -80,12 +80,12 @@ describe('ponte com as janelas', { concurrency: 3 }, () => {
   caso('fila do VS Code: decide um bloco, não repete e descarta pedido velho', { 'a.txt': Array.from({ length: 20 }, (_, i) => `l${i}\n`).join('') }, async (p, s) => {
     const original = p.ler('a.txt').toString()
     const dois = original.replace('l2\n', 'DOIS\n').replace('l15\n', 'QUINZE\n')
-    fs.mkdirSync(path.join(daPasta(p), 'ao-vivo'), { recursive: true })
-    const sinal = () => fs.writeFileSync(path.join(daPasta(p), 'ao-vivo', 'vscode.json'), JSON.stringify({ quando: Date.now() }))
+    fs.mkdirSync(path.join(daPasta(p), 'ide'), { recursive: true })
+    const sinal = () => fs.writeFileSync(path.join(daPasta(p), 'ide', 'sinal.json'), JSON.stringify({ ide: 'code', quando: Date.now() }))
     sinal()
     await s.editar('a.txt', dois)
     await s.aoVivo()
-    assert.equal(json(path.join(daPasta(p), 'ao-vivo', 'tela.json')).chat, 'chat')
+    assert.equal(json(path.join(daPasta(p), 'ide', 'tela.json')).chat, 'chat')
     assert.ok(fs.existsSync(path.join(tela(p), 'index.html')) && fs.existsSync(path.join(tela(p), 'vivo.json')))
     const item = json(path.join(tela(p), 'dados.json')).itens[0]
     const fila = path.join(tela(p), 'acoes')

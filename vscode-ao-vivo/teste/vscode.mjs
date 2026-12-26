@@ -1,16 +1,18 @@
-// Ponta a ponta: mod + extensão no VS Code instalado, com perfil próprio. Abre uma janela por alguns segundos.
+// Ponta a ponta: mod + extensão no VS Code instalado (ou em CODE_EXE), com perfil próprio. Abre uma janela por alguns segundos.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
-import { projeto, sessao } from '../../revisor-de-codigo/testes/motor.mjs'
+import { projeto, sessao, VSCODE } from '../../revisor-de-codigo/testes/motor.mjs'
 
 process.env.REVISOR_SIMULAR = '1'
 const code = process.env.CODE_EXE ?? path.join(process.env.LOCALAPPDATA, 'Programs/Microsoft VS Code/Code.exe')
 const aqui = path.resolve(import.meta.dirname, '..')
 const base = 'const linhas = [\n' + Array.from({ length: 80 }, (_, i) => `  ${i},\n`).join('') + ']\r\n'.replace('\r', '')
 const p = projeto({ 'antigo.js': base, 'sai.txt': 'tchau\n' })
+const { applicationName } = JSON.parse(fs.readFileSync(path.join(path.dirname(code), 'resources/app/product.json'), 'utf8'))
+p.ides = [{ ...VSCODE, id: applicationName, exe: code }]
 const dorme = ms => new Promise(r => setTimeout(r, ms))
 const log = path.join(p.base, 'log')
 const s = await sessao(p); s.noDesktop()
@@ -57,7 +59,7 @@ const vs = spawn(code, ['--user-data-dir', path.join(p.base, 'perfil'), '--exten
 const saiu = new Promise(r => vs.on('exit', r))
 try {
   const t0 = Date.now()
-  const msg = await s.aoVivo()
+  const msg = await s.aoVivo(applicationName)
   assert.match(msg, /AO VIVO pronto: o que o Claude escrever/)
   console.log('ligou em', Date.now() - t0, 'ms')
   for (let i = 0; i < 100 && !fs.existsSync(log); i++) await dorme(100)

@@ -6,9 +6,9 @@ import { describe, test } from 'node:test'
 import { projeto, sessao } from './motor.mjs'
 
 process.env.REVISOR_SIMULAR = '1'
-const pasta = p => path.join(p.dados, fs.readdirSync(p.dados, { withFileTypes: true }).find(d => d.name.startsWith('projeto-')).name, 'ao-vivo')
+const pasta = p => path.join(p.dados, fs.readdirSync(p.dados, { withFileTypes: true }).find(d => d.name.startsWith('projeto-')).name, 'ide')
 const fila = p => fs.readdirSync(pasta(p)).filter(n => /^\d+-\d+\.json$/.test(n)).sort().map(n => JSON.parse(fs.readFileSync(path.join(pasta(p), n), 'utf8')))
-const viva = p => { fs.mkdirSync(pasta(p), { recursive: true }); fs.writeFileSync(path.join(pasta(p), 'vscode.json'), JSON.stringify({ quando: Date.now() })) }
+const viva = p => { fs.mkdirSync(pasta(p), { recursive: true }); fs.writeFileSync(path.join(pasta(p), 'sinal.json'), JSON.stringify({ ide: 'code', quando: Date.now() })) }
 const caso = (nome, arquivos, fn) => test(nome, async () => {
   const p = projeto(arquivos)
   try { const s = await sessao(p); s.noDesktop(); await fn(p, s) } finally { p.limpar() }

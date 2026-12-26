@@ -16,6 +16,7 @@ export const TRACOS = {
   atualizar: '<path d="M20 11a8 8 0 00-14.500-4L3 9.500M3 4v5.500h5.500M4 13a8 8 0 0014.500 4l2.500-2.500M21 20v-5.500h-5.500"/>',
   quebrar: '<path d="M4 6h16M4 12h13a3 3 0 010 6h-4M15 15.500L12.500 18l2.500 2.500M4 18h4"/>',
   ide: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.500 4l-3 16"/>',
+  mais: '<path d="M12 5v14M5 12h14"/>',
   fechar: '<path d="M7 7l10 10M17 7L7 17"/>',
   enviar: '<path d="M12 19V5M6 11l6-6 6 6"/>',
 } as const
