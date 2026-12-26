@@ -52,7 +52,12 @@ describe('atualização', { concurrency: 3 }, () => {
     assert.deepEqual(pedidos, ['plugin list --json', 'plugin marketplace update junin27', 'plugin update revisor-de-codigo@junin27 --scope user', 'plugin list --json'])
     assert.match(await s.texto(), /Versão 99\.0\.0 instalada/)
     await s.apertar('recarregar-plugin')
-    assert.deepEqual(s.registro.comandos, ['reload-plugins'])
+    assert.equal(s.registro.chat, '/reload-plugins')
+    assert.match(await s.texto(), /Aperte Enter/)
+    s.registro.chat = 'meu rascunho'
+    await s.apertar('recarregar-plugin')
+    assert.equal(s.registro.chat, 'meu rascunho')
+    assert.match(await s.texto(), /Digite \/reload-plugins/)
   })
   caso('em dia, sem internet e instalação por pasta: diz o que houve', async p => {
     const s = await sessao(p); s.noDesktop()

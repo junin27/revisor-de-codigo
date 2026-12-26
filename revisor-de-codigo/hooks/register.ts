@@ -567,13 +567,19 @@ async function instalarAtualizacao($: Motor): Promise<void> {
   $.ui.invalidate('ui.render')
 }
 
+/** O app não deixa um plugin recarregar os plugins: o comando fica pronto no chat e a pessoa envia. */
 async function recarregarPlugin($: Motor): Promise<void> {
-  const manual = () => {
-    atualizacao = { ...atualizacao, aberta: true, resultado: { ok: true, texto: 'Digite /reload-plugins no chat, ou abra uma sessão nova, para usar a versão nova.' } }
-    $.ui.invalidate('ui.render')
+  let texto = 'Digite /reload-plugins no chat, ou abra uma sessão nova, para usar a versão nova.'
+  try {
+    // Um rascunho que já está lá não pode virar parte do comando.
+    if (!(await $.prompt.read()).text.trim() && (await $.prompt.fill({ text: '/reload-plugins', mode: 'append' })).isFilled) {
+      texto = 'O comando /reload-plugins está no campo do chat. Aperte Enter para usar a versão nova.'
+    }
+  } catch {
+    // Fica a orientação de digitar.
   }
-  // O comando espera o chat ficar livre; não dá para segurar o clique até lá.
-  void $.command.run({ command: 'reload-plugins', args: '' }).then(manual, manual)
+  atualizacao = { ...atualizacao, aberta: true, resultado: { ok: true, texto } }
+  $.ui.invalidate('ui.render')
 }
 
 async function iniciar($: Motor): Promise<void> {

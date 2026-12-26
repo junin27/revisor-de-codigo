@@ -132,7 +132,7 @@ function caixaDaAtualizacao(ui: Ui, a: Atualizacao, acoes: Acoes): unknown {
   if (a.estado === 'buscando') return caixa(h(Text, { dimColor: true }, 'Procurando atualização no GitHub…'))
   if (a.estado === 'atualizando') return caixa(h(Text, { bold: true }, 'Atualizando…'), h(Text, { dimColor: true, wrap: 'wrap' }, 'Pode levar até um minuto. Suas pendências não mudam.'))
   if (a.estado === 'pronta') {
-    return caixa(resultado, linha(ui, botao(ui, 'recarregar-plugin', 'atualizar', 'Recarregar agora', acoes.recarregarPlugin, AZUL), fechar('Depois')))
+    return caixa(resultado, linha(ui, botao(ui, 'recarregar-plugin', 'atualizar', 'Recarregar', acoes.recarregarPlugin, AZUL), fechar('Depois')))
   }
   if (a.novas.length === 0) return caixa(resultado, linha(ui, fechar('Fechar')))
   return caixa(

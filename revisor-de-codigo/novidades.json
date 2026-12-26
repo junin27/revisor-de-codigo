@@ -1,5 +1,11 @@
 [
   {
+    "versao": "0.10.2",
+    "itens": [
+      "Depois de atualizar, o botão RECARREGAR deixa o comando pronto no chat: é só apertar Enter."
+    ]
+  },
+  {
     "versao": "0.10.1",
     "itens": [
       "Atualizar o plugin ficou mais rápido.",
