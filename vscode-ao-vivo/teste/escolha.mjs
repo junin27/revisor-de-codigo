@@ -25,7 +25,7 @@ Module._load = (nome, ...r) => (nome === 'vscode' ? vscode : original(nome, ...r
 const { activate } = createRequire(import.meta.url)('../extension.js')
 
 const sinal = path.join(pasta, 'sinal.json')
-const ligar = () => { const c = { subscriptions: [] }; activate(c); c.subscriptions.at(-1).dispose() }
+const ligar = () => { const c = { subscriptions: [] }; activate(c); c.subscriptions.forEach(x => x.dispose()) }
 
 test('só a IDE escolhida dá sinal', () => {
   ligar()

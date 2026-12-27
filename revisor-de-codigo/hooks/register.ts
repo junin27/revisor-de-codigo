@@ -15,7 +15,7 @@ import { gravarConfiguracao, lerConfiguracao } from './configuracao.ts'
 import { alvoDe, anexarComentario, anexarResposta, perguntar } from './conversa.ts'
 import type { Alvo, Turno } from './conversa.ts'
 import { abrirNaIde } from './ide.ts'
-import { adicionarIde, escolherIde, ideEscolhida, ideOuPadrao, listarIdes, removerIde } from './ides.ts'
+import { adicionarIde, escolherIde, fecharAjudante, ideEscolhida, ideOuPadrao, listarIdes, removerIde } from './ides.ts'
 import type { Ide } from './ides.ts'
 import { abrirJanela, gravarPagina } from './janela.ts'
 import { desenhar, escolhidoEm } from './painel.ts'
@@ -469,7 +469,7 @@ async function alternarAtivo($: Motor): Promise<void> {
     const ativo = !(await lerConfiguracao($, c)).ativo
     await gravarConfiguracao($, c, { ativo, aoVivo: false })
     mensagem = undefined
-    fecharIdes()
+    fecharIdes($)
     // A primeira foto do projeto pode demorar: vai em segundo plano.
     if (ativo) void iniciar($)
     else await conferir($)
@@ -479,9 +479,10 @@ async function alternarAtivo($: Motor): Promise<void> {
   redesenhar($)
 }
 
-function fecharIdes(): void {
+function fecharIdes($: Motor): void {
   passo++
   ides = undefined
+  void fecharAjudante($)
 }
 
 /** Ligar começa pela escolha da IDE, com as que existem neste momento. */
@@ -494,7 +495,7 @@ async function alternarAoVivo($: Motor): Promise<void> {
     if (!aoVivo && !/^[A-Z]:/.test(c.raiz)) mensagem = { ok: false, texto: 'O AO VIVO só funciona no Windows.' }
     else if (!aoVivo && !ides) return await buscarIdes($)
     else {
-      fecharIdes()
+      fecharIdes($)
       if (aoVivo) await gravarConfiguracao($, c, { ativo, aoVivo: false })
     }
   } catch (erro) {
@@ -515,14 +516,13 @@ async function buscarIdes($: Motor): Promise<void> {
   } catch (erro) {
     if (passo !== meu) return
     // Mesmo sem a procura, dá para apontar o programa.
-    ides = { estado: 'pronta', lista: [] }
-    mensagem = naoDeu(erro)
+    ides = { estado: 'pronta', lista: [], aviso: naoDeu(erro) }
   }
   redesenhar($)
 }
 
 async function usarIde($: Motor, ide: Ide): Promise<void> {
-  fecharIdes()
+  fecharIdes($)
   const meu = passo
   try {
     const c = await contexto($)
@@ -557,19 +557,22 @@ async function novaIde($: Motor): Promise<void> {
   mensagem = undefined
   ides = { estado: 'adicionando', lista }
   redesenhar($)
-  let fim: Tela['mensagem']
+  let aviso: Tela['mensagem']
   try {
-    const ide = await adicionarIde($, await contexto($))
+    const ide = await adicionarIde($, await contexto($), () => {
+      if (passo !== meu) return
+      ides = { estado: 'conferindo', lista }
+      redesenhar($)
+    })
     if (ide) {
       lista = [ide, ...antes.filter(i => i.id !== ide.id)]
-      fim = { ok: true, texto: `${ide.nome} entrou na lista. Clique no nome para usar.` }
+      aviso = { ok: true, texto: `${ide.nome} entrou na lista. Clique no nome para usar.` }
     }
   } catch (erro) {
-    fim = naoDeu(erro)
+    aviso = naoDeu(erro)
   }
   if (passo !== meu) return
-  ides = { estado: 'pronta', lista }
-  mensagem = fim
+  ides = { estado: 'pronta', lista, ...(aviso ? { aviso } : {}) }
   redesenhar($)
 }
 
@@ -834,7 +837,7 @@ export const register: Register = on => {
       aoVivo: () => semPrender($, alternarAoVivo($)),
       buscarIdes: () => semPrender($, buscarIdes($)),
       fecharIdes: () => {
-        fecharIdes()
+        fecharIdes($)
         redesenhar($)
       },
       usarIde: ide => semPrender($, usarIde($, ide)),

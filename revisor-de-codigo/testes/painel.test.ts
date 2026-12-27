@@ -25,6 +25,11 @@ function mundo(on: any, inicial: Record<string, string>, ides?: unknown[]) {
   on('ui.log', () => ({ value: undefined }))
   on('ui.toast', () => ({ value: undefined }))
   on('process.run', (_: any, e: any) => (ides && JSON.stringify(e).includes('REVISOR_IDES') ? { value: { exitCode: 0, stdout: JSON.stringify(ides), stderr: '' } } : { deny: 'sem processos no teste' }))
+  let pedido = ''
+  on('process.open', () => ({ value: { token: 'ajudante' } }))
+  on('process.send', (_: any, e: any) => { pedido = e.text; return { value: undefined } })
+  on('process.read', () => ({ value: { stream: 'stdout', text: `${JSON.stringify(pedido.startsWith('PROCURAR') ? { lista: ides ?? [] } : { escolheu: '' })}\n` } }))
+  on('process.close', () => ({ value: undefined }))
   on('fs.exists', (_: any, e: any) => ({ value: arquivos.has(limpo(e.path)) }))
   on('fs.list', () => ({ value: [] }))
   on('fs.stat', (_: any, e: any) => {
@@ -100,6 +105,8 @@ for (const surface of ['desktop', 'terminal'] as const) {
     for (const i of ides) expect(await ui.find({ key: `ide-${i.id}` })).toMatchObject({ props: { label: i.nome.toUpperCase() } })
     expect(await ui.find({ key: 'tirar-ide-3' })).toBeDefined()
     expect(await ui.find({ key: 'adicionar-ide' })).toBeDefined()
+    await ui.press({ key: 'adicionar-ide' })
+    expect(await ui.find({ key: 'ide-ide-9' })).toBeDefined()
     await ui.press({ key: 'ide-ide-9' })
     expect(JSON.parse(m.ler('/dados/ides.json')!).escolhida.id).toBe('ide-9')
     expect(await ui.find({ type: 'Text', text: 'IDE: Editor 9' })).toBeDefined()

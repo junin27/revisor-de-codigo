@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, test } from 'node:test'
-import { CONFERIR, DETECTAR } from '../hooks/ides.ts'
+import { AJUDANTE, DETECTAR } from '../hooks/ides.ts'
 import { SCRIPT } from '../hooks/ide.ts'
 import { projeto, sessao, VSCODE } from './motor.mjs'
 
@@ -27,6 +27,12 @@ function inventada(p, app = 'resources/app', versao = '1.99.0') {
   return path.join(pasta, 'Edito.exe')
 }
 const webstorm = { id: 'exe-webstorm', nome: 'WebStorm', exe: BLOCO, modo: 'arquivo', aberta: true, adicionada: false }
+/** Pedidos ao ajudante de verdade, com o "programa escolhido" vindo de um arquivo. */
+function ajudar(p, exe, ...pedidos) {
+  const arquivo = path.join(p.base, 'escolhido')
+  fs.writeFileSync(arquivo, exe)
+  return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', AJUDANTE], { encoding: 'utf8', input: pedidos.join('\n') + '\n', env: { ...process.env, REVISOR_ESCOLHIDO: arquivo } }).trim().split(/\r?\n/).map(l => JSON.parse(l))
+}
 const guardado = p => JSON.parse(fs.readFileSync(path.join(p.dados, 'ides.json'), 'utf8'))
 const ate = async (fn, oque) => { for (let i = 0; i < 200; i++) { if (await fn()) return; await new Promise(r => setTimeout(r, 100)) } throw new Error(`não aconteceu: ${oque}`) }
 
@@ -45,18 +51,21 @@ describe('IDEs', { concurrency: 3 }, () => {
   caso('reconhece uma baseada no VS Code desconhecida, com acento, nos dois formatos de pasta', async p => {
     for (const app of ['resources/app', 'abc123/resources/app']) {
       const exe = inventada(p, app)
-      const [i, ...resto] = JSON.parse(ps(DETECTAR, { REVISOR_IDES: exe, REVISOR_SO_MINHAS: '1' })).filter(x => x.adicionada)
-      assert.equal(resto.length, 0)
+      const [{ escolheu }, { conferido, ide: i }] = ajudar(p, exe, 'ADICIONAR')
+      assert.equal(escolheu, exe)
+      assert.equal(conferido, 'OK')
       assert.deepEqual([i.id, i.nome, i.modo, i.dados, i.exe], ['edito', 'Édito Novo', 'extensao', '.edito', exe])
       fs.rmSync(path.dirname(exe), { recursive: true })
     }
   })
 
-  caso('programa de terminal, que executaria o código, é recusado', async () => {
-    assert.equal(ps(CONFERIR, { REVISOR_EXE: BLOCO }), 'OK')
+  caso('programa de terminal, que executaria o código, é recusado', async p => {
     for (const e of [process.execPath, 'C:\\Windows\\System32\\cmd.exe', 'C:\\Windows\\System32\\wscript.exe', 'C:\\Windows\\explorer.exe']) {
-      assert.equal(ps(CONFERIR, { REVISOR_EXE: e }), 'RECUSADO', e)
+      const r = ajudar(p, e, 'ADICIONAR').at(-1)
+      assert.equal(r.conferido, 'RECUSADO', e)
+      assert.equal(r.ide?.id, undefined)
     }
+    assert.equal(ajudar(p, 'C:\\Windows\\win.ini', 'ADICIONAR').at(-1).conferido, 'INVALIDO')
   })
 
   caso('cada IDE recebe a linha do jeito dela', async p => {
@@ -99,25 +108,43 @@ describe('IDEs', { concurrency: 3 }, () => {
     assert.doesNotMatch(await s.texto(), /TROCAR IDE/)
   })
 
-  caso('adicionar a própria IDE, escolher e tirar da lista', async p => {
+  caso('computador sem IDE: avisa e deixa adicionar', async p => {
     p.ides = []
+    const s = await sessao(p); s.noDesktop()
+    await s.apertar('ao-vivo').catch(async () => { await s.apertar('configurar'); await s.apertar('ao-vivo') })
+    assert.match(await s.texto(), /Nenhuma IDE encontrada/)
+    assert.equal(await s.temBotao('adicionar-ide'), true)
+  })
+
+  caso('adicionar a própria IDE, achar na lista de novo e tirar', async p => {
+    p.idesReais = true
+    const escolher = exe => fs.writeFileSync(path.join(p.base, 'escolhido'), exe)
     const s = await sessao(p); s.noDesktop()
     await s.editar('z.txt', 'z\n')
     await s.apertar('configurar'); await s.apertar('ao-vivo')
-    assert.match(await s.texto(), /Nenhuma IDE encontrada/)
-    await s.apertar('adicionar-ide') // cancelou a janela
+    const pronta = () => ate(() => s.temBotao('adicionar-ide'), 'lista pronta')
+    await pronta()
+    escolher('') // cancelou a janela
+    await s.apertar('adicionar-ide'); await pronta()
     assert.equal(fs.existsSync(path.join(p.dados, 'ides.json')), false)
-    p.escolheu = process.execPath
-    await s.apertar('adicionar-ide')
-    await ate(async () => /não é um editor/.test(await s.texto()), 'recusar')
-    p.escolheu = inventada(p); p.idesReais = true
-    await s.apertar('adicionar-ide')
-    await ate(async () => /Édito Novo entrou na lista/.test(await s.texto()), 'entrar na lista')
-    assert.deepEqual(guardado(p).adicionadas, [p.escolheu])
-    assert.equal(await s.temBotao('ide-edito'), true)
+    escolher(process.execPath)
+    await s.apertar('adicionar-ide'); await pronta()
+    assert.match(await s.texto(), /não é um editor/)
+    const exe = inventada(p)
+    escolher(exe)
+    const t = Date.now()
+    await s.apertar('adicionar-ide'); await pronta()
+    assert.ok(Date.now() - t < 6000, `reconhecer levou ${Date.now() - t} ms`)
+    assert.match(await s.texto(), /Édito Novo entrou na lista/)
+    assert.match(await s.texto(), /Adicionadas por você/)
+    assert.deepEqual(guardado(p).adicionadas, [exe])
+    await s.apertar('buscar-ides'); await pronta()
+    assert.equal(await s.temBotao('ide-edito'), true, 'continua depois de procurar de novo')
     await s.apertar('tirar-edito')
     assert.deepEqual(guardado(p).adicionadas, [])
     assert.equal(await s.temBotao('ide-edito'), false)
+    await s.apertar('fechar-ides')
+    await ate(() => s.registro.filhos.every(f => f.exitCode !== null || f.signalCode), 'nenhum processo sobrando')
   })
 
   caso('quem já usava o ao vivo antes da escolha continua no VS Code', async p => {

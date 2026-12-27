@@ -1,5 +1,13 @@
 [
   {
+    "versao": "0.11.2",
+    "itens": [
+      "A janela de ADICIONAR OUTRA IDE abre bem mais rápido.",
+      "Corrigido: a IDE adicionada podia não entrar na lista quando o computador estava lento.",
+      "As IDEs que você adicionou aparecem primeiro, num grupo só delas."
+    ]
+  },
+  {
     "versao": "0.11.1",
     "itens": [
       "Clicar em VERIFICAR ATUALIZAÇÃO acha uma versão que acabou de sair, em cerca de 1 minuto."

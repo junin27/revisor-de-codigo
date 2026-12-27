@@ -37,7 +37,7 @@ export type Tela = {
   configurando: boolean
   atualizacao: Atualizacao
   /** A escolha da IDE, enquanto está aberta. */
-  ides: { estado: 'buscando' | 'pronta' | 'adicionando'; lista: Ide[] } | undefined
+  ides: { estado: 'buscando' | 'pronta' | 'adicionando' | 'conferindo'; lista: Ide[]; aviso?: { ok: boolean; texto: string } } | undefined
   /** A última IDE escolhida. */
   ide: Ide | undefined
   quebrar: boolean
@@ -171,7 +171,7 @@ function grupoDeIdes(ui: Ui, titulo: string, lista: Ide[], ultima: Ide | undefin
   return h(Box, { flexDirection: 'column', gap: 1 },
     h(Text, { bold: true, wrap: 'wrap' }, titulo),
     ...lista.map(i => {
-      const notas = [i.id === ultima?.id && 'última usada', i.aberta && 'aberta agora', i.adicionada && 'adicionada por você'].filter(Boolean)
+      const notas = [i.id === ultima?.id && 'última usada', i.aberta && 'aberta agora', i.adicionada && (i.modo === 'extensao' ? 'mostra o código sendo digitado' : 'só abre o arquivo que mudou')].filter(Boolean)
       return linha(ui, botao(ui, `ide-${i.id}`, 'ide', i.nome, () => acoes.usarIde(i)),
         notas.length > 0 && h(Text, { dimColor: true }, notas.join(' · ')),
         i.adicionada && botao(ui, `tirar-${i.id}`, 'fechar', 'Tirar da lista', () => acoes.removerIde(i)))
@@ -180,18 +180,21 @@ function grupoDeIdes(ui: Ui, titulo: string, lista: Ide[], ultima: Ide | undefin
 
 function escolhaDaIde(ui: Ui, tela: Tela, acoes: Acoes): unknown {
   const { Box, Text } = ui
-  const { estado, lista } = tela.ides!
+  const { estado, lista, aviso } = tela.ides!
   const cancelar = botao(ui, 'fechar-ides', 'fechar', 'Cancelar', acoes.fecharIdes)
   const caixa = (...filhos: unknown[]) =>
     h(Box, { flexDirection: 'column', gap: 1, borderStyle: 'round', borderColor: 'suggestion', padding: 1 }, ...filhos)
   if (estado === 'buscando') return caixa(h(Text, { dimColor: true }, 'Procurando as IDEs deste computador…'), linha(ui, cancelar))
   if (estado === 'adicionando') {
-    return caixa(h(Text, { bold: true, wrap: 'wrap' }, 'Uma janela do Windows vai abrir em alguns segundos. Escolha nela o programa ou o atalho da sua IDE.'), linha(ui, cancelar))
+    return caixa(h(Text, { bold: true, wrap: 'wrap' }, 'Escolha o programa ou o atalho da sua IDE na janela do Windows.'), linha(ui, cancelar))
   }
+  if (estado === 'conferindo') return caixa(h(Text, { dimColor: true }, 'Conferindo o programa…'), linha(ui, cancelar))
   return caixa(
+    aviso && h(Text, { color: aviso.ok ? 'success' : 'error', wrap: 'wrap' }, aviso.texto),
     h(Text, { bold: true, wrap: 'wrap' }, lista.length > 0 ? 'Em qual IDE você quer ver ao vivo?' : 'Nenhuma IDE encontrada neste computador.'),
-    grupoDeIdes(ui, 'Mostram o código sendo digitado e a revisão ao lado', lista.filter(i => i.modo === 'extensao'), tela.ide, acoes),
-    grupoDeIdes(ui, 'Só abrem o arquivo que mudou, sem animação', lista.filter(i => i.modo === 'arquivo'), tela.ide, acoes),
+    grupoDeIdes(ui, 'Adicionadas por você', lista.filter(i => i.adicionada), tela.ide, acoes),
+    grupoDeIdes(ui, 'Mostram o código sendo digitado e a revisão ao lado', lista.filter(i => !i.adicionada && i.modo === 'extensao'), tela.ide, acoes),
+    grupoDeIdes(ui, 'Só abrem o arquivo que mudou, sem animação', lista.filter(i => !i.adicionada && i.modo === 'arquivo'), tela.ide, acoes),
     h(Text, { dimColor: true, wrap: 'wrap' }, 'A sua não apareceu? Adicione apontando o programa dela.'),
     linha(ui, botao(ui, 'adicionar-ide', 'mais', 'Adicionar outra IDE', acoes.adicionarIde),
       botao(ui, 'buscar-ides', 'atualizar', 'Procurar de novo', acoes.buscarIdes), cancelar))

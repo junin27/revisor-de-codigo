@@ -101,6 +101,23 @@ export async function sessao(proj, { chat = 'chat', config = { ativo: true } } =
     },
     process: {
       hookEnv: async () => ({}),
+      open: async ({ argv, cwd }) => {
+        const pedacos = [], espera = []
+        const dar = p => { const e = espera.shift(); e ? e(p) : pedacos.push(p) }
+        const token = { pedacos, espera }
+        if (proj.idesReais) {
+          const f = spawn(argv[0], argv.slice(1), { cwd, env: { ...process.env, REVISOR_ESCOLHIDO: path.join(proj.base, 'escolhido') } })
+          registro.filhos.push(f)
+          f.stdout.setEncoding('utf8').on('data', text => dar({ stream: 'stdout', text }))
+          f.stderr.setEncoding('utf8').on('data', text => dar({ stream: 'stderr', text }))
+          f.on('close', code => dar({ exit: { code, signal: null } }))
+          Object.assign(token, { enviar: t => f.stdin.write(t), fechar: () => f.kill() })
+        } else Object.assign(token, { fechar: () => dar({ exit: { code: 0, signal: null } }), enviar: t => { if (t.startsWith('PROCURAR')) dar({ stream: 'stdout', text: `${JSON.stringify({ lista: proj.ides ?? [VSCODE] })}\n` }) } })
+        return { token }
+      },
+      send: async ({ token, text }) => { token.enviar(text) },
+      read: ({ token }) => (token.pedacos.length ? Promise.resolve(token.pedacos.shift()) : new Promise(ok => token.espera.push(ok))),
+      close: async ({ token }) => { token.fechar() },
       spawn: async function* ({ argv, cwd, env }) {
         const f = spawn(argv[0], argv.slice(1), { cwd: cwd ?? proj.raiz, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
         registro.filhos.push(f)
@@ -114,7 +131,6 @@ export async function sessao(proj, { chat = 'chat', config = { ativo: true } } =
         if (proj.claude && init.env?.REVISOR_ARGUMENTOS) return proj.claude(init.env.REVISOR_ARGUMENTOS)
         // Sem isto, cada teste procuraria as IDEs de verdade desta máquina.
         if (init.env?.REVISOR_IDES !== undefined && !proj.idesReais) return { exitCode: 0, stdout: JSON.stringify(proj.ides ?? [VSCODE]), stderr: '' }
-        if (argv.at(-1).includes('OpenFileDialog')) return { exitCode: 0, stdout: `${proj.escolheu ?? ''}\r\n`, stderr: '' }
         if (proj.semGit) throw new Error('spawn git ENOENT')
         const inicio = Date.now()
         const r = await new Promise((ok, erro) => {
